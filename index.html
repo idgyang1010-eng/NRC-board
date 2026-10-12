@@ -145,6 +145,35 @@ footer{padding:8px 0 32px;font-size:12px;color:var(--faint);line-height:1.7}
 .setup h2{margin:0 0 10px;font-size:18px}
 .setup p{font-size:13.5px;color:var(--body);line-height:1.7;margin:0 0 8px}
 .setup code{background:var(--field);border-radius:6px;padding:2px 6px;font-size:12.5px}
+/* ── 모바일 대응 ── */
+@media (max-width: 740px){
+  .wrap{padding:0 14px}
+  header{padding:22px 0 14px;gap:10px}
+  header h1{font-size:19px}
+  .hctrl{margin-left:0;width:100%;gap:6px}
+  .btn-white,.sel-white{padding:9px 12px;font-size:12.5px}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{padding:14px 16px}
+  .stat .n{font-size:24px}
+  .cols{flex-direction:column;gap:14px;padding-bottom:20px}
+  main.card{min-width:0;width:100%}
+  aside.card{position:static;max-width:none;max-height:none;overflow:visible;width:100%;box-sizing:border-box;padding:20px 18px}
+  .toolbar{padding:14px 14px 10px}
+  .pill{padding:8px 13px;font-size:12.5px}
+  .search{max-width:none;flex:1 1 100%}
+  /* 표를 카드 목록으로 전환 */
+  thead{display:none}
+  table,tbody{display:block;width:100%}
+  tr.row, tr{display:block;width:100%;box-sizing:border-box}
+  tr.row{padding:13px 16px;border-bottom:1px solid var(--hair)}
+  td{display:inline-block;border:none;padding:0;vertical-align:middle}
+  td.cell-title{display:block;max-width:none;width:100%;padding-bottom:7px}
+  .t-title{white-space:normal;overflow:visible;text-overflow:clip;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
+  td:nth-child(2),td:nth-child(3),td:nth-child(4){margin-right:10px;padding-top:2px}
+  tr.row.sel{box-shadow:inset 3px 0 0 var(--blue)}
+  .modal{width:94vw;padding:20px 16px;border-radius:20px}
+  .d-grid{grid-template-columns:76px 1fr}
+}
 </style>
 </head>
 <body>
@@ -627,7 +656,14 @@ const App = {
         <td>${chip(i.status, i.kind)}</td></tr>`;
     }).join("") : `<tr><td colspan="4" class="empty">${all.length===0 ? "등록된 건이 없습니다." : query.trim() ? "검색 결과가 없습니다." : "해당하는 건이 없습니다."}</td></tr>`;
   },
-  open(id){ openId = id; render(); },
+  open(id){
+    openId = id;
+    render();
+    if (window.innerWidth <= 740){
+      const el = document.querySelector("aside.card");
+      if (el) setTimeout(()=>el.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    }
+  },
   toggleDept(id, d){
     const i = items[id]; if (!i) return;
     const ds = getDepts(i);
