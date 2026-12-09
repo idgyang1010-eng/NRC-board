@@ -398,6 +398,48 @@ function sendNotifyMail(i, deptList){
   });
 }
 
+// 연구회 외 창구의 붙여넣기 인식. 청구인 성명, 연락처 등 개인정보 항목은 읽지 않는다.
+function parseOther(ch, text){
+  const t = String(text || "").replace(/\r/g, "");
+  const z = (x) => String(x).padStart(2, "0");
+  const iso = (m) => m ? `${m[1]}-${z(m[2])}-${z(m[3])}` : "";
+  const out = { title:"", docId:"", source:"", received:"", due:"" };
+  if (ch === "mof"){
+    const val = (label) => { const m = t.match(new RegExp(label + "[ \\t]*[:：]?[ \\t]*\\n?[ \\t]*([^\\n\\t]+)")); return m ? m[1].trim() : ""; };
+    out.docId = (t.match(/문서번호\s*[:：]?\s*(\d{2,4}-\d+)/) || [])[1] || "";
+    out.title = val("문서제목");
+    out.source = val("담당기관");
+    const d = "\\s*[:：]?\\s*(\\d{4})\\s*년\\s*(\\d{1,2})\\s*월\\s*(\\d{1,2})\\s*일";
+    out.received = iso(t.match(new RegExp("시작일자" + d)));
+    out.due = iso(t.match(new RegExp("마감일자" + d)));
+  } else if (ch === "assembly"){
+    out.docId = (t.match(/요구서\s*번호\s*[:：]\s*(\d+)/) || [])[1] || "";
+    out.due = iso(t.match(/제출완료일자\s*[:：]\s*(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})/));
+    const who = t.match(/([가-힣]{2,4})\s*의원실/);
+    out.source = who ? `${who[1]}의원실` : "";
+    // 표 머리글이 한 글자씩 끼어드는 경우가 있어, 빈 줄과 한 글자 줄은 건너뛰고 번호 줄을 찾는다
+    const ls = t.split("\n").map((l) => l.trim()).filter((l) => l && !/^[가-힣]$/.test(l));
+    let first = "", n = 0;
+    ls.forEach((l, k) => {
+      const m = l.match(/^(?:[가-힣]+\s+)?(\d{1,2})\.(?:\s+(.*))?$/);
+      if (!m || Number(m[1]) !== n + 1) return;
+      const body = (m[2] || "").trim() || (ls[k + 1] || "");
+      if (!body) return;
+      n += 1;
+      if (n === 1) first = body;
+    });
+    if (first) out.title = `${out.source ? `[${out.source}] ` : ""}${first}${n > 1 ? ` 외 ${n - 1}건` : ""}`;
+  } else if (ch === "foi"){
+    out.docId = (t.match(/접수번호\s*[:：]?\s*(\d{5,})/) || [])[1] || "";
+    out.received = iso(t.match(/접수일\s*[:：]?\s*(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})/));
+    out.due = iso(t.match(/처리기간\s*\d+\s*일\s*\(\s*(\d{4})\s*\.\s*(\d{1,2})\s*\.\s*(\d{1,2})/));
+    const hit = [...t.matchAll(/^[ \t]*(?:청구\s*내용)?[ \t]*\[([^\]\n]{2,80})\][ \t]*$/gm)]
+      .map((m) => m[1].trim()).find((v) => v && !/서식|별지|∨/.test(v));
+    if (hit) out.title = `[정보공개] ${hit}`;
+  }
+  return (out.docId || out.title) ? out : null;
+}
+
 function parseMail(text){
   const pick = (re) => { const m=text.match(re); return m ? m[1].trim() : ""; };
   const docId = pick(/-\s*문서\s*ID\s*[::]\s*(\S+)/);
@@ -772,28 +814,45 @@ const App = {
   closeAdd(e){ if (!e || e.target.id === "addOverlay"){ document.getElementById("addOverlay").classList.remove("show"); this.resetAdd(); } },
   resetAdd(){ parsed = null; document.getElementById("pasteText").value = ""; document.getElementById("parseResult").innerHTML = ""; document.getElementById("parseHint").textContent = ""; },
   setAddCh(k){
+    const prev = addCh;
     addCh = k;
     const c = CHANNELS.find((x)=>x.key===k) || CHANNELS[0];
     document.getElementById("addChPick").innerHTML = CHANNELS.map((x)=>
       `<button class="pill${addCh===x.key?" on":""}" style="${addCh===x.key?`background:${x.color};box-shadow:none`:""}" onclick="App.setAddCh('${x.key}')">${x.label}</button>`).join("");
-    const paste = k === "nrc";
-    document.getElementById("pasteArea").style.display = paste ? "" : "none";
-    document.getElementById("addDesc").textContent = paste
-      ? "연구회 업무연락 메일 전체를 복사해서 붙여넣으면 문서ID, 요청기관, 마감일을 자동으로 읽어옵니다."
-      : `${c.full}에서 받은 건을 직접 입력해 등록합니다.` + (k === "foi" ? " 청구인 성명, 연락처 등 개인정보는 적지 마세요." : "");
-    if (paste){
-      if (parsed && parsed.manual){ parsed = null; document.getElementById("parseResult").innerHTML = ""; }
-    } else {
-      this.manual();
-    }
+    const guide = {
+      nrc: ["연구회 업무연락 메일 전체를 복사해서 붙여넣으면 문서ID, 요청기관, 마감일을 자동으로 읽어옵니다.",
+            "예)\n[NRC][26-00860] [국무조정실] ○○ 안내 요청 건 등록안내\n- 문서ID : 26-00860\n- 요청기관 : 국무조정실\n- 업무구분 : 인사\n- 요 청 일 : 2026-08-26\n- 제출기한 : 2026-08-26"],
+      mof: ["재경부 업무연락방의 문서상세내용 화면을 마우스로 긁어 복사해서 붙여넣으면 문서번호, 제목, 마감일자, 담당기관을 읽어옵니다.",
+            "예)\n문서번호  2026-7249\n문서제목  ○○ 조사 및 참여 요청\n시작일자  2026년 12월 08일 14시   마감일자  2027년 01월 07일 18시\n담당기관  공공정책총괄과"],
+      assembly: ["의정자료 요구목록(PDF)의 글자를 전체 선택(Ctrl+A)해 복사한 뒤 붙여넣으면 요구서 번호, 의원실, 제출완료일자, 첫 요구 건명을 읽어옵니다.",
+            "예)\n【 요구서 번호 : 0008194959 】\n제출완료일자 : 2026.12.08    국회의원 ○○○의원실\n에너지경제연구원   1. ○○ 관련 자료 요청의 건"],
+      foi: ["정보공개 청구서의 글자를 복사해 붙여넣으면 접수번호, 접수일, 처리기한, 청구 제목만 읽어옵니다. 청구인 성명, 주소, 연락처는 읽지 않고 저장하지도 않으며, 분석 후 붙여넣은 내용은 바로 지워집니다.",
+            "예)\n접수번호 18272952   접수일 2026. 12. 03.   처리기간 10일(2026. 12. 16.)\n...\n[청구 제목]"],
+    }[k] || ["", ""];
+    document.getElementById("addDesc").textContent = guide[0];
+    document.getElementById("pasteText").placeholder = guide[1];
+    if (parsed && parsed.manual && k !== "nrc") this.manual();           // 입력 중이던 값은 유지
+    else if (prev !== k){ parsed = null; document.getElementById("parseResult").innerHTML = ""; }
   },
   analyze(){
-    const text = document.getElementById("pasteText").value;
-    parsed = parseMail(text);
-    if (!parsed){
-      document.getElementById("parseResult").innerHTML = `<p class="parse-err">메일 양식을 인식하지 못했습니다. 본문에 "- 문서ID :" 형태의 항목이 포함되어 있는지 확인해 주세요. 양식이 다른 건은 "직접 입력"으로 등록할 수 있습니다.</p>`;
+    const box = document.getElementById("pasteText");
+    if (addCh === "nrc"){
+      parsed = parseMail(box.value);
+      if (!parsed){
+        document.getElementById("parseResult").innerHTML = `<p class="parse-err">메일 양식을 인식하지 못했습니다. 본문에 "- 문서ID :" 형태의 항목이 포함되어 있는지 확인해 주세요. 양식이 다른 건은 "직접 입력"으로 등록할 수 있습니다.</p>`;
+        return;
+      }
+      this.renderAddForm();
       return;
     }
+    const r = parseOther(addCh, box.value);
+    if (addCh === "foi") box.value = "";   // 청구인 정보가 화면에 남지 않게
+    if (!r){
+      parsed = null;
+      document.getElementById("parseResult").innerHTML = `<p class="parse-err">내용을 인식하지 못했습니다. 번호와 제목이 포함되도록 복사했는지 확인하거나 "직접 입력"으로 등록해 주세요.</p>`;
+      return;
+    }
+    parsed = { manual: true, category: "", suggested: null, ...r, received: r.received || todayISO() };
     this.renderAddForm();
   },
   // 붙여넣기 없이 직접 입력. 이미 입력 중이던 값은 창구를 바꿔도 유지
