@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>경제인문사회연구회 업무연락방 요구자료 배분 게시판</title>
+<title>요구자료 배분 게시판</title>
 <!--
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   배포 방법 (스케줄표와 동일한 방식)
@@ -145,6 +145,19 @@ footer{padding:8px 0 32px;font-size:12px;color:var(--faint);line-height:1.7}
 .setup h2{margin:0 0 10px;font-size:18px}
 .setup p{font-size:13.5px;color:var(--body);line-height:1.7;margin:0 0 8px}
 .setup code{background:var(--field);border-radius:6px;padding:2px 6px;font-size:12.5px}
+.chtabs{display:flex;gap:2px;border-bottom:1px solid #DDE2E8;margin:0 0 16px;overflow-x:auto}
+.chtab{--c:#191F28;--cb:#ECEFF3;background:none;box-shadow:none;border-radius:10px 10px 0 0;padding:10px 14px 11px;font-size:14.5px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap;display:flex;align-items:center;gap:7px}
+.chtab::before{content:'';width:8px;height:8px;border-radius:99px;background:var(--c);flex:none}
+.chtab:hover{opacity:1;color:var(--ink)}
+.chtab .cnt{font-size:12px;font-weight:700;color:var(--faint)}
+.chtab.on{color:var(--c);border-bottom-color:var(--c);background:var(--cb)}
+.chtab.on .cnt{color:var(--c)}
+main.card{border-top:4px solid transparent}
+.pill-sel{background:#E9EDF2;color:#333D4B;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700;border:none;box-shadow:inset 0 0 0 1px #DCE1E8;cursor:pointer;font-family:inherit}
+.pill-sel.on{background:var(--blue);color:#fff;box-shadow:none}
+.pill-sel option{color:#191F28;background:#fff}
+.src-tag{font-weight:700;color:#4E5968;background:#fff;box-shadow:inset 0 0 0 1px #C9D0D9;border-radius:6px;padding:2px 7px;font-size:11px;white-space:nowrap}
+.txt-in{background:var(--field);border-radius:10px;padding:9px 12px;font-size:13.5px;width:100%;box-sizing:border-box;border:none;font-family:inherit;color:var(--ink)}
 /* ── 모바일 대응 ── */
 @media (max-width: 740px){
   .wrap{padding:0 14px}
@@ -152,6 +165,7 @@ footer{padding:8px 0 32px;font-size:12px;color:var(--faint);line-height:1.7}
   header h1{font-size:19px}
   .hctrl{margin-left:0;width:100%;gap:6px}
   .btn-white,.sel-white{padding:9px 12px;font-size:12.5px}
+  .chtab{padding:9px 11px 10px;font-size:13.5px}
   .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .stat{padding:14px 16px}
   .stat .n{font-size:24px}
@@ -181,19 +195,18 @@ footer{padding:8px 0 32px;font-size:12px;color:var(--faint);line-height:1.7}
 <div id="app" class="wrap" style="display:none">
   <header>
     <div>
-      <h1>경제인문사회연구회 업무연락방 요구자료 배분 게시판</h1>
-      <div class="subtitle">에너지경제연구원 접수대장</div>
+      <h1>요구자료 배분 게시판</h1>
+      <div class="subtitle">에너지경제연구원 접수대장 (연구회, 재경부, 의정자료, 정보공개)</div>
     </div>
     <div class="hctrl">
       <span class="live">실시간 동기화</span>
-      <button class="btn-white" onclick="App.exportCSV()" title="전체 건을 CSV 파일로 내려받기">엑셀 내보내기</button>
-      <button id="briefBtn" class="btn-white" style="display:none" onclick="App.copyBrief()" title="오늘 현황 요약을 복사해 메일이나 그룹웨어에 붙여넣기">브리핑 복사</button>
-      <button id="gukgamBtn" class="btn-white" style="display:none" onclick="App.exportGukgam()" title="현재 화면 목록을 국감 리스트 양식 열 순서로 내보내기">국감 리스트</button>
-      <button id="backupBtn" class="btn-white" style="display:none" onclick="App.backupJSON()" title="전체 데이터를 JSON 파일로 백업 (복원 가능한 원본 형식)">백업</button>
+      <select id="toolSel" class="sel-white" onchange="App.tool(this.value); this.value=''" title="내보내기와 관리 기능"></select>
       <select id="roleSel" class="sel-white" onchange="App.changeRole(this.value)"></select>
       <span id="adminBadge" class="badge-admin" style="display:none">배분 권한</span>
     </div>
   </header>
+
+  <div class="chtabs" id="chTabs"></div>
 
   <div class="stats" id="stats"></div>
 
@@ -208,9 +221,6 @@ footer{padding:8px 0 32px;font-size:12px;color:var(--faint);line-height:1.7}
     <aside class="card" id="detail"></aside>
   </div>
 
-  <footer>
-    다른 부서가 변경하면 화면에 실시간으로 반영됩니다. 부서 선택은 각자 브라우저에 저장되며, 처음 접속하면 본인 부서를 선택해 주세요.
-  </footer>
 </div>
 
 <div id="setupNotice" class="card setup" style="display:none">
@@ -219,11 +229,13 @@ footer{padding:8px 0 32px;font-size:12px;color:var(--faint);line-height:1.7}
   <p>파일 상단 주석에 단계별 안내가 있습니다. 스케줄표 프로젝트의 구성을 그대로 사용해도 됩니다.</p>
 </div>
 
-<!-- 메일 붙여넣기 등록 모달 -->
+<!-- 새 건 등록 모달 -->
 <div class="overlay" id="addOverlay" onclick="App.closeAdd(event)">
   <div class="modal" onclick="event.stopPropagation()">
-    <h3>메일 붙여넣기 등록</h3>
-    <p class="desc">연구회 업무연락 메일 전체를 복사해서 붙여넣으면 문서ID, 요청기관, 마감일을 자동으로 읽어옵니다.</p>
+    <h3>새 건 등록</h3>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 12px" id="addChPick"></div>
+    <p class="desc" id="addDesc"></p>
+    <div id="pasteArea">
     <textarea id="pasteText" class="paste" rows="8" placeholder="예)
 [NRC][26-00860] [국무조정실] ○○ 안내 요청 건 등록안내
 - 문서ID : 26-00860
@@ -231,9 +243,11 @@ footer{padding:8px 0 32px;font-size:12px;color:var(--faint);line-height:1.7}
 - 업무구분 : 인사
 - 요 청 일 : 2026-08-26
 - 제출기한 : 2026-08-26"></textarea>
-    <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+    <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
       <button class="btn-primary" onclick="App.analyze()">내용 분석</button>
+      <button class="btn-white" onclick="App.manual()">직접 입력</button>
       <span id="parseHint" style="font-size:12.5px;color:var(--sub)"></span>
+    </div>
     </div>
     <div id="parseResult"></div>
   </div>
@@ -412,6 +426,19 @@ let filter = "전체";
 let query = "";
 let parsed = null;
 let addDepts = new Set();
+
+// 접수 창구(탭). 기존에 등록된 건은 channel 값이 없으므로 연구회로 취급
+const CHANNELS = [
+  { key:"nrc",      label:"연구회",   full:"경제인문사회연구회 업무연락방", idName:"문서ID",   color:"#1B64DA", bg:"#EAF2FF" },
+  { key:"mof",      label:"재경부",   full:"재경부 업무연락방",             idName:"문서번호", color:"#0B8A5B", bg:"#E3F6EE" },
+  { key:"assembly", label:"의정자료", full:"의정자료전자유통시스템",         idName:"요구번호", color:"#6B4FD8", bg:"#EFEBFD" },
+  { key:"foi",      label:"정보공개", full:"정보공개시스템",                 idName:"접수번호", color:"#C96A00", bg:"#FFF1DC" },
+];
+const getCh = (i) => (i && i.channel) || "nrc";
+const chOf = (i) => CHANNELS.find((c)=>c.key===getCh(i)) || CHANNELS[0];
+let channel = "all";   // 현재 보고 있는 탭
+let addCh = "nrc";     // 등록 모달에서 고른 창구
+const inTab = (i) => channel === "all" || getCh(i) === channel;
 let ref = null;
 function showErr(e){
   const msg = String(e && e.message || e);
@@ -470,19 +497,19 @@ function ddayHtml(due, status){
 }
 
 function list(){
-  let arr = Object.values(items).sort((a,b)=>(a.status==="done")-(b.status==="done") || new Date(a.due)-new Date(b.due));
+  let arr = Object.values(items).filter(inTab).sort((a,b)=>(a.status==="done")-(b.status==="done") || new Date(a.due)-new Date(b.due));
   if (filter==="내 부서") arr = arr.filter((i)=>getDepts(i).includes(role));
   if (filter==="미지정") arr = arr.filter((i)=>i.status==="unassigned");
   if (filter==="국감") arr = arr.filter((i)=>i.gukgam);
   if (filter==="취합 대기") arr = arr.filter((i)=>i.submit==="collect" && i.status==="replied");
   if (filter==="미확인") arr = arr.filter((i)=>i.status!=="done" && getDepts(i).length && getDepts(i).some((d)=>!(i.acks&&i.acks[d])));
   const q = query.trim().toLowerCase();
-  if (q) arr = arr.filter((i)=>[i.title,i.source,...getDepts(i),getDocId(i)].some((v)=>(v||"").toLowerCase().includes(q)));
+  if (q) arr = arr.filter((i)=>[i.title,i.source,...getDepts(i),getDocId(i),chOf(i).label].some((v)=>(v||"").toLowerCase().includes(q)));
   return arr;
 }
 
 function render(){
-  const all = Object.values(items);
+  const all = Object.values(items).filter(inTab);
   const counts = {
     total: all.filter((i)=>i.status!=="done").length,
     unassigned: all.filter((i)=>i.status==="unassigned").length,
@@ -496,7 +523,16 @@ function render(){
     ["이의제기",counts.objections,counts.objections?"var(--orange)":"var(--faint)"],
   ].map(([lb,n,c])=>`<div class="card stat"><div class="lb">${lb}</div><div class="n" style="color:${c}">${n}</div></div>`).join("");
 
-  document.getElementById("adminBadge").style.display = isAdmin() ? "" : "none";
+  const everything = Object.values(items);
+  const openCnt = (k) => everything.filter((i)=>i.status!=="done" && (k==="all" || getCh(i)===k)).length;
+  const curCh = CHANNELS.find((c)=>c.key===channel);
+  document.querySelector("main.card").style.borderTopColor = curCh ? curCh.color : "transparent";
+  document.getElementById("chTabs").innerHTML = [{ key:"all", label:"전체", full:"모든 접수 창구" }, ...CHANNELS]
+    .map((c)=>`<button class="chtab${channel===c.key?" on":""}" ${c.color?`style="--c:${c.color};--cb:${c.bg}"`:""} onclick="App.setTab('${c.key}')" title="${c.full}">${c.label}<span class="cnt">${openCnt(c.key)}</span></button>`).join("");
+
+  document.getElementById("adminBadge").style.display = "none";
+  document.getElementById("toolSel").innerHTML = `<option value="" selected hidden>내보내기</option><option value="csv">엑셀 내보내기 (전체 대장)</option>` +
+    (isAdmin() ? `<option value="gukgam">국감 리스트 내보내기</option><option value="brief">브리핑 복사</option><option value="backup">백업 (JSON)</option>` : "");
   const bk = document.getElementById("backupBtn");
   if (bk) bk.style.display = isAdmin() ? "" : "none";
   const gk = document.getElementById("gukgamBtn");
@@ -504,11 +540,14 @@ function render(){
   const bf = document.getElementById("briefBtn");
   if (bf) bf.style.display = isAdmin() ? "" : "none";
 
-  const filters = ["전체","내 부서","미지정","국감",...(isAdmin()?["취합 대기","미확인"]:[])];
+  const filters = ["전체","내 부서"];
+  const more = ["미지정","국감",...(isAdmin()?["취합 대기","미확인"]:[])];
+  if (![...filters, ...more].includes(filter)) filter = "전체";
   document.getElementById("toolbar").innerHTML =
     filters.map((f)=>`<button class="pill${filter===f?" on":""}" onclick="App.setFilter('${f}')">${f}</button>`).join("") +
+    `<select class="pill-sel${more.includes(filter)?" on":""}" onchange="App.setFilter(this.value || '전체')" title="조건으로 좁혀 보기"><option value="">${more.includes(filter)?"조건 해제":"조건"}</option>${more.map((f)=>`<option value="${f}" ${filter===f?"selected":""}>${f}</option>`).join("")}</select>` +
     `<input class="search" placeholder="건명, 문서ID, 부서 검색" value="${esc(query)}" oninput="App.setQuery(this.value)">` +
-    (isAdmin() ? `<button class="btn-primary" style="margin-left:auto;padding:9px 16px" onclick="App.openAdd()">메일 붙여넣기 등록</button>` : "");
+    (isAdmin() ? `<button class="btn-primary" style="margin-left:auto;padding:9px 16px" onclick="App.openAdd()">새 건 등록</button>` : "");
 
   const arr = list();
   document.getElementById("listBody").innerHTML = arr.length ? arr.map((i)=>{
@@ -517,14 +556,14 @@ function render(){
     return `<tr class="row${openId===i.id?" sel":""}${i.status==="done"?" done":""}" onclick="App.open(${i.id})">
       <td class="cell-title">
         <div class="t-title${mine?" mine":""}" title="${esc(i.title)}">${esc(i.title)}</div>
-        <div class="t-meta">${i.gukgam?`<span class="gk-tag">국감</span>`:""}${getDocId(i)?`<span class="doc-tag">${esc(getDocId(i))}</span>`:""}${hasObj && i.status!=="done" ? `<span class="obj-flag">이의제기</span>`:""}${i.notified&&i.notified.mail?`<span class="ch-tag">메일 안내</span>`:""}${i.notified&&i.notified.msg?`<span class="ch-tag">메신저 안내</span>`:""}<span>${esc(i.source)}, 접수 ${md(i.received)}</span></div>
+        <div class="t-meta">${channel==="all"?`<span class="src-tag" style="background:${chOf(i).bg};color:${chOf(i).color};box-shadow:none">${chOf(i).label}</span>`:""}${i.gukgam?`<span class="gk-tag">국감</span>`:""}${getDocId(i)?`<span class="doc-tag">${esc(getDocId(i))}</span>`:""}${hasObj && i.status!=="done" ? `<span class="obj-flag">이의제기</span>`:""}${i.notified&&i.notified.mail?`<span class="ch-tag">메일 안내</span>`:""}${i.notified&&i.notified.msg?`<span class="ch-tag">메신저 안내</span>`:""}<span>${esc(i.source)}, 접수 ${md(i.received)}</span></div>
       </td>
       <td>${getDepts(i).length ? `${getDepts(i).map((d)=>deptBadge(d, d===role, !!(i.acks&&i.acks[d]))).join("")}${i.submit==="collect"?`<span class="tag-collect">취합</span>`:""}` : `<span style="color:var(--faint)">—</span>`}</td>
       <td style="white-space:nowrap">${i.kind==="notice" ? `<span class="tag-collect">공지</span>` : ddayHtml(i.due, i.status)}</td>
       <td>${chip(i.status, i.kind)}</td>
     </tr>`;
   }).join("") : `<tr><td colspan="4" class="empty">${
-    all.length===0 ? '등록된 건이 없습니다. "메일 붙여넣기 등록"으로 첫 건을 등록해 보세요.'
+    all.length===0 ? (channel==="all" ? '등록된 건이 없습니다. "새 건 등록"으로 첫 건을 등록해 보세요.' : '이 창구에 등록된 건이 없습니다.')
     : query.trim() ? "검색 결과가 없습니다." : "해당하는 건이 없습니다. 필터를 바꿔 보세요."}</td></tr>`;
 
   renderDetail();
@@ -546,7 +585,7 @@ function renderDetail(){
   el.innerHTML = `
     <div class="d-src">${getDocId(i)?`<span class="doc-tag" style="margin-right:6px">${esc(getDocId(i))}</span>`:""}${esc(i.source)}</div>
     <h2 class="d-title">${esc(i.title)}</h2>
-    <div class="d-link">${esc(i.link)} (그룹웨어 메일에서 원문 확인)</div>
+    <div class="d-link">${esc(i.link)} (${getCh(i)==="nrc" ? "그룹웨어 메일에서 원문 확인" : "해당 시스템에서 원문 확인"})</div>
     ${admin ? `<button class="btn-white" style="margin:-6px 0 14px;padding:8px 13px;font-size:12.5px" onclick="App.copyNotice(${i.id})">부서 안내문 복사</button>` : ""}
     <div class="d-grid">
       ${isNotice ? "" : `<span class="lb">마감</span>
@@ -570,6 +609,11 @@ function renderDetail(){
       <div>${admin
         ? `<select class="sel-soft" onchange="App.setSubmit(${i.id}, this.value)"><option value="direct" ${i.submit!=="collect"?"selected":""}>부서 직접 제출</option><option value="collect" ${i.submit==="collect"?"selected":""}>예산기획팀 취합 제출</option></select>`
         : `<span style="font-weight:600">${SUBMIT[i.submit||"direct"]}</span>`}</div>`}
+
+      <span class="lb">접수 창구</span>
+      <div>${admin
+        ? `<select class="sel-soft" onchange="App.setItemCh(${i.id}, this.value)">${CHANNELS.map((c)=>`<option value="${c.key}" ${getCh(i)===c.key?"selected":""}>${c.full}</option>`).join("")}</select>`
+        : `<span style="font-weight:600">${chOf(i).full}</span>`}</div>
 
       <span class="lb">분류</span>
       <div>${admin
@@ -640,17 +684,25 @@ const App = {
     role = d; filter = "전체"; localStorage.setItem("nrcBoard-dept", d); render();
   },
   setFilter(f){ filter = f; render(); },
+  tool(v){
+    if (v === "csv") this.exportCSV();
+    else if (v === "gukgam") this.exportGukgam();
+    else if (v === "brief") this.copyBrief();
+    else if (v === "backup") this.backupJSON();
+  },
+  setTab(k){ channel = k; render(); },
+  setItemCh(id, v){ ref.child(id).update({ channel: v }).catch(showErr); },
   setQuery(v){
     query = v;
     // 입력창 포커스 유지를 위해 목록만 갱신
     const arr = list();
-    const all = Object.values(items);
+    const all = Object.values(items).filter(inTab);
     document.getElementById("listBody").innerHTML = arr.length ? arr.map((i)=>{
       const mine = getDepts(i).includes(role);
       const hasObj = commentsArr(i).some((c)=>c.objection);
       return `<tr class="row${openId===i.id?" sel":""}${i.status==="done"?" done":""}" onclick="App.open(${i.id})">
         <td class="cell-title"><div class="t-title${mine?" mine":""}" title="${esc(i.title)}">${esc(i.title)}</div>
-        <div class="t-meta">${i.gukgam?`<span class="gk-tag">국감</span>`:""}${getDocId(i)?`<span class="doc-tag">${esc(getDocId(i))}</span>`:""}${hasObj && i.status!=="done" ? `<span class="obj-flag">이의제기</span>`:""}${i.notified&&i.notified.mail?`<span class="ch-tag">메일 안내</span>`:""}${i.notified&&i.notified.msg?`<span class="ch-tag">메신저 안내</span>`:""}<span>${esc(i.source)}, 접수 ${md(i.received)}</span></div></td>
+        <div class="t-meta">${channel==="all"?`<span class="src-tag" style="background:${chOf(i).bg};color:${chOf(i).color};box-shadow:none">${chOf(i).label}</span>`:""}${i.gukgam?`<span class="gk-tag">국감</span>`:""}${getDocId(i)?`<span class="doc-tag">${esc(getDocId(i))}</span>`:""}${hasObj && i.status!=="done" ? `<span class="obj-flag">이의제기</span>`:""}${i.notified&&i.notified.mail?`<span class="ch-tag">메일 안내</span>`:""}${i.notified&&i.notified.msg?`<span class="ch-tag">메신저 안내</span>`:""}<span>${esc(i.source)}, 접수 ${md(i.received)}</span></div></td>
         <td>${getDepts(i).length ? `${getDepts(i).map((d)=>deptBadge(d, d===role, !!(i.acks&&i.acks[d]))).join("")}${i.submit==="collect"?`<span class="tag-collect">취합</span>`:""}` : `<span style="color:var(--faint)">—</span>`}</td>
         <td style="white-space:nowrap">${i.kind==="notice" ? `<span class="tag-collect">공지</span>` : ddayHtml(i.due, i.status)}</td>
         <td>${chip(i.status, i.kind)}</td></tr>`;
@@ -713,26 +765,63 @@ const App = {
     openId = null;
   },
 
-  openAdd(){ document.getElementById("addOverlay").classList.add("show"); },
+  openAdd(){
+    document.getElementById("addOverlay").classList.add("show");
+    this.setAddCh(channel !== "all" ? channel : "nrc");
+  },
   closeAdd(e){ if (!e || e.target.id === "addOverlay"){ document.getElementById("addOverlay").classList.remove("show"); this.resetAdd(); } },
   resetAdd(){ parsed = null; document.getElementById("pasteText").value = ""; document.getElementById("parseResult").innerHTML = ""; document.getElementById("parseHint").textContent = ""; },
+  setAddCh(k){
+    addCh = k;
+    const c = CHANNELS.find((x)=>x.key===k) || CHANNELS[0];
+    document.getElementById("addChPick").innerHTML = CHANNELS.map((x)=>
+      `<button class="pill${addCh===x.key?" on":""}" style="${addCh===x.key?`background:${x.color};box-shadow:none`:""}" onclick="App.setAddCh('${x.key}')">${x.label}</button>`).join("");
+    const paste = k === "nrc";
+    document.getElementById("pasteArea").style.display = paste ? "" : "none";
+    document.getElementById("addDesc").textContent = paste
+      ? "연구회 업무연락 메일 전체를 복사해서 붙여넣으면 문서ID, 요청기관, 마감일을 자동으로 읽어옵니다."
+      : `${c.full}에서 받은 건을 직접 입력해 등록합니다.` + (k === "foi" ? " 청구인 성명, 연락처 등 개인정보는 적지 마세요." : "");
+    if (paste){
+      if (parsed && parsed.manual){ parsed = null; document.getElementById("parseResult").innerHTML = ""; }
+    } else {
+      this.manual();
+    }
+  },
   analyze(){
     const text = document.getElementById("pasteText").value;
     parsed = parseMail(text);
-    const box = document.getElementById("parseResult");
     if (!parsed){
-      box.innerHTML = `<p class="parse-err">메일 양식을 인식하지 못했습니다. 본문에 "- 문서ID :" 형태의 항목이 포함되어 있는지 확인해 주세요.</p>`;
+      document.getElementById("parseResult").innerHTML = `<p class="parse-err">메일 양식을 인식하지 못했습니다. 본문에 "- 문서ID :" 형태의 항목이 포함되어 있는지 확인해 주세요. 양식이 다른 건은 "직접 입력"으로 등록할 수 있습니다.</p>`;
       return;
     }
+    this.renderAddForm();
+  },
+  // 붙여넣기 없이 직접 입력. 이미 입력 중이던 값은 창구를 바꿔도 유지
+  manual(){
+    const g = (id) => { const e = document.getElementById(id); return e ? e.value : ""; };
+    const keep = !!(parsed && parsed.manual);
+    parsed = {
+      manual: true,
+      title: keep ? g("addTitle") : "", docId: keep ? g("addDocId") : "", source: keep ? g("addSource") : "",
+      category: "", received: keep ? (g("addReceived") || todayISO()) : todayISO(), due: keep ? g("addDue") : "", suggested: null,
+    };
+    this.renderAddForm(keep ? new Set(addDepts) : null);
+  },
+  renderAddForm(keepDepts){
     const p = parsed;
+    const c = CHANNELS.find((x)=>x.key===addCh) || CHANNELS[0];
     const urgent = p.due && dday(p.due) <= 3;
-    box.innerHTML = `
-      <div class="preview">
-        <div class="p-grid">
+    const head = p.manual ? `
+          <span class="lb">건명</span><input id="addTitle" class="txt-in" placeholder="요청 건명" value="${esc(p.title)}">
+          <span class="lb">${c.idName}</span><input id="addDocId" class="txt-in" placeholder="없으면 비워 두세요" value="${esc(p.docId)}">
+          <span class="lb">요청기관</span><input id="addSource" class="txt-in" placeholder="${addCh==="assembly" ? "예) ○○○ 의원실" : addCh==="foi" ? "기관이나 단체명만 (개인 청구는 비워 두세요)" : "예) 국무조정실"}" value="${esc(p.source)}">` : `
           <span class="lb">건명</span><strong style="line-height:1.45">${esc(p.title) || "(인식 실패, 등록 후 코멘트로 보완)"}</strong>
           <span class="lb">문서ID</span><span>${esc(p.docId) || "—"}</span>
           <span class="lb">요청기관</span><span>${esc(p.source) || "—"}</span>
-          <span class="lb">업무구분</span><span>${esc(p.category) || "—"}</span>
+          <span class="lb">업무구분</span><span>${esc(p.category) || "—"}</span>`;
+    document.getElementById("parseResult").innerHTML = `
+      <div class="preview">
+        <div class="p-grid">${head}
           <span class="lb">접수 / 마감</span>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <input type="date" id="addReceived" class="date-in" value="${esc(p.received || todayISO())}">
@@ -761,7 +850,7 @@ const App = {
         </div>
         <button class="btn-primary btn-register" onclick="App.register()">이대로 등록</button>
       </div>`;
-    addDepts = new Set(p.suggested ? [p.suggested] : []);
+    addDepts = keepDepts || new Set(p.suggested ? [p.suggested] : []);
     this.renderAddPick();
   },
   renderAddPick(){
@@ -782,6 +871,13 @@ const App = {
   register(){
     if (!parsed) return;
     const p = parsed;
+    const c = CHANNELS.find((x)=>x.key===addCh) || CHANNELS[0];
+    if (p.manual){
+      p.title = document.getElementById("addTitle").value.trim();
+      p.docId = document.getElementById("addDocId").value.trim();
+      p.source = document.getElementById("addSource").value.trim();
+      if (!p.title){ alert("건명을 입력해 주세요."); return; }
+    }
     const depts = [...addDepts];
     const kind = document.getElementById("addKind") ? document.getElementById("addKind").value : "submit";
     const gukgam = !!(document.getElementById("addGukgam") && document.getElementById("addGukgam").checked);
@@ -790,7 +886,8 @@ const App = {
     const item = {
       id,
       title: p.title || "(제목 인식 실패, 코멘트로 보완)",
-      source: p.source ? `경제인문사회연구회 (${p.source} 요청)` : "경제인문사회연구회",
+      source: addCh === "nrc" ? (p.source ? `경제인문사회연구회 (${p.source} 요청)` : "경제인문사회연구회") : (p.source ? `${c.label} (${p.source} 요청)` : c.full),
+      channel: addCh,
       received: document.getElementById("addReceived").value || p.received || todayISO(),
       due: document.getElementById("addDue").value || p.due || todayISO(),
       depts,
@@ -800,7 +897,7 @@ const App = {
       kind,
       gukgam: gukgam || null,
       docId: p.docId || "",
-      link: p.docId ? `업무연락방 문서 ${p.docId}` : "업무연락방 링크",
+      link: addCh === "nrc" ? (p.docId ? `업무연락방 문서 ${p.docId}` : "업무연락방 링크") : (p.docId ? `${c.full} ${c.idName} ${p.docId}` : c.full),
     };
     ref.child(id).set(item).then(()=>sendNotifyMail(item)).catch(showErr);
     openId = id;
@@ -844,7 +941,7 @@ const App = {
     const arr = Object.values(items).filter((i)=>i.status!=="done");
     const urgent = arr.filter((i)=>i.kind!=="notice" && dday(i.due)<=3).sort((a,b)=>new Date(a.due)-new Date(b.due));
     const d = new Date();
-    const lines = [`[연구회 요구자료 게시판] ${d.getMonth()+1}/${d.getDate()} 현황`];
+    const lines = [`[요구자료 배분 게시판] ${d.getMonth()+1}/${d.getDate()} 현황`];
     lines.push(`ㅇ 진행중 ${arr.length}건, 마감 임박 ${urgent.length}건`);
     urgent.forEach((i)=>{
       const dd = dday(i.due);
@@ -872,7 +969,7 @@ const App = {
     const arr = Object.values(items).filter((i)=>i.gukgam).sort((a,b)=>new Date(a.received)-new Date(b.received));
     if (!arr.length){ alert("국감으로 분류된 건이 없습니다. 상세 화면의 분류에서 국정감사 토글을 켜 주세요."); return; }
     const rows = arr.map((i)=>[
-      getDocId(i), "", mp(i.title), "", "",
+      getCh(i)==="assembly" ? "" : getDocId(i), getCh(i)==="assembly" ? getDocId(i) : "", mp(i.title), "", "",
       i.received, i.kind==="notice" ? "-" : i.due, submitDate(i) || i.doneAt || "",
       i.title, "", getDepts(i).join(" / ") || "",
       "", commentsArr(i).map((c)=>c.text).join(" / "),
@@ -890,9 +987,9 @@ const App = {
   },
   exportCSV(){
     const q = (v) => `"${String(v ?? "").replace(/"/g,'""')}"`;
-    const header = ["접수번호(문서ID)","건명","구분","출처","접수일","마감일","제출일자","담당부서","제출방식","상태","코멘트"];
+    const header = ["접수창구","접수번호(문서ID)","건명","구분","출처","접수일","마감일","제출일자","담당부서","제출방식","상태","코멘트"];
     const rows = Object.values(items).sort((a,b)=>a.id-b.id).map((i)=>[
-      getDocId(i), i.title, i.gukgam?"국감":(i.kind==="notice"?"공지":"제출"), i.source, i.received, i.due, submitDate(i) || i.doneAt || "", getDepts(i).join(" / ") || "미지정",
+      chOf(i).label, getDocId(i), i.title, i.gukgam?"국감":(i.kind==="notice"?"공지":"제출"), i.source, i.received, i.due, submitDate(i) || i.doneAt || "", getDepts(i).join(" / ") || "미지정",
       i.kind==="notice"?"-":SUBMIT[i.submit||"direct"],
       (i.kind==="notice" && i.status==="done") ? "확인완료" : (STATUS[i.status]||STATUS.unassigned).label,
       commentsArr(i).map((c)=>`[${c.dept}${c.objection?"/이의제기":""} ${c.time}] ${c.text}`).join(" / "),
