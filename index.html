@@ -365,19 +365,42 @@ function kdate(d){
   const x = new Date(d);
   return `${x.getMonth()+1}.${x.getDate()}.`;
 }
-// 건 유형에 따라 달라지는 핵심 문장 (메일 템플릿의 {{body}} 자리에 들어감)
+// 안내문의 마감 표기: 26.12.10.(목)
+function kdateFull(d){
+  const x = new Date(d);
+  if (isNaN(x)) return "";
+  return `${String(x.getFullYear()).slice(2)}.${x.getMonth()+1}.${x.getDate()}.(${"일월화수목금토"[x.getDay()]})`;
+}
+// 예산기획팀 코멘트의 "18:00까지", "오전까지", "14시까지"에서 시각만 읽어온다
+function dueTime(i){
+  let found = "";
+  commentsArr(i).forEach((c)=>{
+    if (c.dept !== ADMIN) return;
+    const m = c.text.match(/(오전|오후|정오|\d{1,2}:\d{2}|\d{1,2}시(?:\s*\d{1,2}분)?)\s*까지/);
+    if (m) found = m[1];
+  });
+  return found;
+}
+// 안내문 본문 (메일 템플릿의 {{body}} 자리에도 들어감)
 function noticeCore(i){
-  const docId = getDocId(i);
-  const idTag = docId ? ` (${docId})` : "";
+  const ch = getCh(i), docId = getDocId(i);
+  const where = { nrc:"업무연락방", mof:"재경부 업무연락방", assembly:"의정자료 요구서", foi:"정보공개 청구" }[ch];
+  const sys = { nrc:"업무연락방", mof:"재경부 업무연락방", assembly:"의정자료시스템", foi:"정보공개시스템" }[ch];
+  const head = `${where}${docId ? " " + docId : ""} "${i.title}" 관련하여,`;
+  const mid = "아래 링크 통해 확인해주시면 감사드리겠습니다." + ((i.notified && i.notified.mail) ? "(메일로도 송부드렸습니다.)" : "");
+  let last;
   if (i.kind === "notice"){
-    return `"${i.title}"${idTag} 공지가 게시판에 등록되었습니다. 확인 후 "우리 부서 확인" 버튼을 눌러 주시기 바랍니다.`;
+    last = `* 제출 없이 확인만 필요 (게시판에서 "우리 부서 확인" 버튼 클릭)`;
+  } else {
+    const t = dueTime(i);
+    const when = `${kdateFull(submitDate(i) || i.due)}${t ? " " + t : ""}까지`;
+    last = i.submit === "collect" ? `* ${when} 예산기획팀으로 회신 필요` : `* ${when} ${sys}으로 제출 필요`;
   }
-  const way = i.submit === "collect" ? "예산기획팀 회신" : "업무연락방 직접 제출";
-  return `${kdate(i.due)}까지 제출(${way})인 "${i.title}"${idTag} 건이 게시판에 등록되었습니다. 확인 부탁드립니다.`;
+  return `${head}\n\n${mid}\n\n${last}`;
 }
 // 복사 버튼용 전체 문구
 function noticeText(i){
-  return `안녕하세요, 예산기획팀입니다.\n${noticeCore(i)}\n게시판: ${BOARD_URL}`;
+  return `안녕하세요.\n\n${noticeCore(i)}\n\n${BOARD_URL}`;
 }
 
 // 담당 부서로 알림 메일 자동 발송 (설정된 부서만)
